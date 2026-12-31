@@ -1,0 +1,46 @@
+{
+  "entities": {
+    "GuestbookEntry": {
+      "title": "GuestbookEntry",
+      "description": "RSVP attendance confirmation and blessing message left by a wedding guest (zero PII).",
+      "type": "object",
+      "properties": {
+        "guestName": {
+          "type": "string",
+          "description": "Full name of the guest or family",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "attendance": {
+          "type": "string",
+          "description": "Whether the guest is attending or apologizing",
+          "enum": ["attending", "apologizing"]
+        },
+        "companions": {
+          "type": "integer",
+          "description": "Number of accompanying guests (0 to 10)"
+        },
+        "message": {
+          "type": "string",
+          "description": "Congratulatory wish or prayer for the bride and groom",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the wish was submitted"
+        }
+      },
+      "required": ["guestName", "attendance", "companions", "message", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/guestbook/{entryId}": {
+      "schema": {
+        "$ref": "#/entities/GuestbookEntry"
+      },
+      "description": "Public shared wedding RSVP confirmations and blessing messages (no email or phone stored)."
+    }
+  }
+}

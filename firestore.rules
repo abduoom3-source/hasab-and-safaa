@@ -1,0 +1,60 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Organizer admin check (verified runtime owner email only)
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'abduoom3@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    // Validation blueprint synced verbatim with firebase-blueprint.json
+    function isValidGuestbookEntry(data) {
+      return data.keys().hasAll(['guestName', 'attendance', 'companions', 'message', 'createdAt'])
+        && data.keys().hasOnly(['guestName', 'attendance', 'companions', 'message', 'createdAt'])
+        && data.guestName is string
+        && data.guestName.size() >= 2
+        && data.guestName.size() <= 80
+        && data.attendance is string
+        && data.attendance in ['attending', 'apologizing']
+        && data.companions is int
+        && data.companions >= 0
+        && data.companions <= 10
+        && (data.attendance == 'attending' || data.companions == 0)
+        && data.message is string
+        && data.message.size() <= 500
+        && data.createdAt == request.time;
+    }
+
+    // Public wedding RSVP & Guestbook (no email/phone/PII stored)
+    match /guestbook/{entryId} {
+      allow get: if isValidId(entryId);
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+      allow create: if isValidId(entryId) && isValidGuestbookEntry(incoming());
+      allow update: if isAdmin()
+        && isValidId(entryId)
+        && isValidGuestbookEntry(incoming())
+        && incoming().diff(resource.data).affectedKeys().hasOnly(['guestName', 'attendance', 'companions', 'message']);
+      allow delete: if isAdmin() && isValidId(entryId);
+    }
+  }
+}
